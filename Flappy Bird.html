@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐦 Flappy Bird</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #4fc3f7 0%, #81d4fa 60%, #a5d6a7 100%);
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            border: 4px solid #5d4037;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+            background: #4fc3f7;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            background: transparent;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            text-align: center;
+            z-index: 10;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #ffeb3b;
+            text-shadow: 3px 3px 0 #f57f17;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: #4caf50;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 8px;
+            box-shadow: 0 4px 0 #2e7d32;
+            transition: all 0.1s;
+        }
+
+        button:hover { transform: translateY(-2px); }
+        button:active { transform: translateY(2px); box-shadow: 0 2px 0 #2e7d32; }
+
+        .btn-secondary { background: #ff9800; box-shadow: 0 4px 0 #e65100; }
+        .btn-secondary:active { box-shadow: 0 2px 0 #e65100; }
+
+        #scoreDisplay {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+
+        .sub-score {
+            font-size: 1rem;
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: #fff;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+
+        /* Conquistas */
+        .achievements-list {
+            background: rgba(0,0,0,0.7);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            width: 300px;
+        }
+
+        .achievement {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 6px;
+            background: #444;
+            opacity: 0.4;
+            transition: all 0.3s;
+        }
+
+        .achievement.unlocked {
+            background: #2e7d32;
+            opacity: 1;
+        }
+
+        .achievement-icon {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+
+        /* Ranking */
+        .ranking-list {
+            background: rgba(0,0,0,0.7);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px;
+            width: 300px;
+        }
+
+        .ranking-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 10px;
+            border-bottom: 1px solid #555;
+        }
+
+        .ranking-item:first-child { color: #ffd700; font-weight: bold; }
+        .ranking-item:nth-child(2) { color: #c0c0c0; }
+        .ranking-item:nth-child(3) { color: #cd7f32; }
+
+        .your-score {
+            background: #1976d2;
+            font-weight: bold;
+            border-radius: 4px;
+            margin-top: 8px;
+        }
+
+        /* Notificação de conquista */
+        #achievementNotify {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: linear-gradient(90deg, #ffc107, #ff9800);
+            color: #333;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            z-index: 20;
+            transition: transform 0.5s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        #achievementNotify.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .small-text { font-size: 0.9rem; opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <div id="scoreDisplay">0</div>
+        <div class="sub-score">🏆 Melhor: <span id="bestScoreDisplay">0</span></div>
+
+        <!-- Notificação de conquista -->
+        <div id="achievementNotify">🎉 Conquista Desbloqueada!</div>
+
+        <!-- Tela Inicial -->
+        <div id="startScreen" class="screen">
+            <h1>🐦 Flappy Bird</h1>
+            <p>Clique ou aperte ESPAÇO para voar!</p>
+            <br>
+            <button onclick="startGame()">🎮 Jogar</button>
+            <button class="btn-secondary" onclick="showAchievements()">🏅 Conquistas</button>
+            <button class="btn-secondary" onclick="showRanking()">📊 Ranking</button>
+        </div>
+
+        <!-- Tela de Game Over -->
+        <div id="gameOverScreen" class="screen hidden">
+            <h2 style="font-size: 2rem; color: #ff5722;">Fim de Jogo!</h2>
+            <p style="font-size: 1.5rem;">Pontuação: <span id="finalScore">0</span></p>
+            <p class="small-text">Melhor pontuação: <span id="finalBestScore">0</span></p>
+            <br>
+            <button onclick="startGame()">🔄 Jogar Novamente</button>
+            <button class="btn-secondary" onclick="showStart()">🏠 Início</button>
+        </div>
+
+        <!-- Tela de Conquistas -->
+        <div id="achievementsScreen" class="screen hidden">
+            <h2>🏅 Conquistas</h2>
+            <div class="achievements-list" id="achievementsList">
+                <!-- preenchido por JS -->
+            </div>
+            <button onclick="hideSubScreen()">← Voltar</button>
+        </div>
+
+        <!-- Tela de Ranking -->
+        <div id="rankingScreen" class="screen hidden">
+            <h2>📊 Ranking Top 10</h2>
+            <div class="ranking-list" id="rankingList">
+                <!-- preenchido por JS -->
+            </div>
+            <button onclick="hideSubScreen()">← Voltar</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Estado do jogo
+        let gameState = 'start'; // start, playing, dead
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('flappyBest')) || 0;
+        let lastTime = 0;
+
+        // Atualiza display do melhor score
+        document.getElementById('bestScoreDisplay').textContent = bestScore;
+
+        // ==================== SISTEMA DE CONQUISTAS ====================
+        const achievements = [
+            { id: 'flyer500', name: 'Pássaro Iniciante', desc: 'Alcance 500 pontos', icon: '🐤', req: 500, unlocked: false },
+            { id: 'flyer1000', name: 'Rei dos Pássaros', desc: 'Alcance 1.000 pontos', icon: '👑', req: 1000, unlocked: false },
+            { id: 'flyer3000', name: 'Mestre dos Mestres', desc: 'Alcance 3.000 pontos', icon: '🏆', req: 3000, unlocked: false },
+            { id: 'first10', name: 'Primeiros Passos', desc: 'Passe por 10 canos', icon: '⭐', req: 10, type: 'pipes', unlocked: false },
+            { id: 'firstGame', name: 'Primeiro Voo', desc: 'Complete sua primeira partida', icon: '🎯', req: 1, type: 'games', unlocked: false },
+        ];
+
+        // Carrega conquistas salvas
+        function loadAchievements() {
+            const saved = JSON.parse(localStorage.getItem('flappyAchieve') || '{}');
+            achievements.forEach(a => {
+                if (saved[a.id]) a.unlocked = true;
+            });
+        }
+        loadAchievements();
+
+        let totalPipesPassed = parseInt(localStorage.getItem('totalPipes') || '0');
+        let totalGames = parseInt(localStorage.getItem('totalGames') || '0');
+
+        function checkAchievements(type = 'score') {
+            let saved = JSON.parse(localStorage.getItem('flappyAchieve') || '{}');
+            achievements.forEach(a => {
+                if (a.unlocked) return;
+                let progress = 0;
+                if (a.type === 'pipes') progress = totalPipesPassed;
+                else if (a.type === 'games') progress = totalGames;
+                else progress = score;
+
+                if (progress >= a.req) {
+                    a.unlocked = true;
+                    saved[a.id] = true;
+                    showAchievementNotify(a.name);
+                }
+            });
+            localStorage.setItem('flappyAchieve', JSON.stringify(saved));
+        }
+
+        function showAchievementNotify(name) {
+            const notify = document.getElementById('achievementNotify');
+            notify.innerHTML = `🎉 Conquista Desbloqueada!<br><strong>${name}</strong>`;
+            notify.classList.add('show');
+            setTimeout(() => notify.classList.remove('show'), 2500);
+        }
+
+        // ==================== RANKING FALSO ====================
+        const fakePlayers = [
+            { name: 'JoãoGamerPro', score: 2847 },
+            { name: 'Vinícius_13', score: 2156 },
+            { name: 'MariaBird', score: 1892 },
+            { name: 'PássaroLoko', score: 1543 },
+            { name: 'CarlosFly', score: 1287 },
+            { name: 'AnaVoa', score: 965 },
+            { name: 'BrunoFlap', score: 742 },
+            { name: 'LúciaBird', score: 521 },
+            { name: 'PedroAsas', score: 312 },
+            { name: 'JúliaVoa', score: 105 },
+        ];
+
+        function getFullRanking() {
+            const yourEntry = { name: '🔵 Você', score: bestScore, isYou: true };
+            let all = [...fakePlayers, yourEntry];
+            all.sort((a, b) => b.score - a.score);
+            return all;
+        }
+
+        // ==================== PASSARO ====================
+        const bird = {
+            x: 80,
+            y: 250,
+            w: 38,
+            h: 28,
+            vel: 0,
+            grav: 0.45,
+            jump: -8,
+            rot: 0,
+            animFrame: 0
+        };
+
+        // ==================== CANOS ====================
+        let pipes = [];
+        const pipeW = 65;
+        const pipeGap = 150;
+        const pipeSpeed = 2;
+        let pipeTimer = 0;
+
+        // ==================== NUVENS E CHÃO ====================
+        let clouds = [];
+        let groundX = 0;
+
+        // Inicializa nuvens
+        for (let i = 0; i < 4; i++) {
+            clouds.push({ x: Math.random()*400, y: 40+Math.random()*120, w: 60+Math.random()*40, speed: 0.3+Math.random()*0.3 });
+        }
+
+        // ==================== DESENHOS ====================
+        function drawBird() {
+            ctx.save();
+            ctx.translate(bird.x + bird.w/2, bird.y + bird.h/2);
+            ctx.rotate(bird.rot);
+            
+            // Corpo
+            ctx.fillStyle = '#ffcc00';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, bird.w/2, bird.h/2, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.strokeStyle = '#e6a800';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Asa (com animação)
+            ctx.fillStyle = '#f5deb3';
+            if (gameState === 'playing') {
+                ctx.beginPath();
+                if (bird.vel < -1) {
+                    ctx.ellipse(-2, 2, 14, 9, -0.4, 0, Math.PI*2);
+                } else {
+                    ctx.ellipse(-2, 6, 14, 9, 0.3, 0, Math.PI*2);
+                }
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.ellipse(-2, 4, 14, 9, 0, 0, Math.PI*2);
+                ctx.fill();
+            }
+
+            // Olho
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(10, -4, 7, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(12, -4, 3.5, 0, Math.PI*2);
+            ctx.fill();
+
+            // Bico
+            ctx.fillStyle = '#ff6600';
+            ctx.beginPath();
+            ctx.moveTo(16, 0);
+            ctx.lineTo(26, -3);
+            ctx.lineTo(26, 5);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawPipe(pipe) {
+            // Cano de cima
+            ctx.fillStyle = '#4caf50';
+            ctx.fillRect(pipe.x, 0, pipeW, pipe.topH);
+            // Borda topo cima
+            ctx.fillStyle = '#66bb6a';
+            ctx.fillRect(pipe.x - 4, pipe.topH - 25, pipeW + 8, 25);
+            ctx.strokeStyle = '#2e7d32';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(pipe.x, 0, pipeW, pipe.topH);
+            ctx.strokeRect(pipe.x - 4, pipe.topH - 25, pipeW + 8, 25);
+
+            // Cano de baixo
+            ctx.fillStyle = '#4caf50';
+            ctx.fillRect(pipe.x, pipe.bottomY, pipeW, canvas.height - pipe.bottomY);
+            ctx.fillStyle = '#66bb6a';
+            ctx.fillRect(pipe.x - 4, pipe.bottomY, pipeW + 8, 25);
+            ctx.strokeRect(pipe.x - 4, pipe.bottomY, pipeW + 8, 25);
+            ctx.strokeRect(pipe.x, pipe.bottomY, pipeW, canvas.height - pipe.bottomY);
+        }
+
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255,255,255,0.8)';
+            clouds.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.w*0.3, 0, Math.PI*2);
+                ctx.arc(c.x + c.w*0.25, c.y - 8, c.w*0.25, 0, Math.PI*2);
+                ctx.arc(c.x + c.w*0.5, c.y, c.w*0.3, 0, Math.PI*2);
+                ctx.fill();
+            });
+        }
+
+        function drawGround() {
+            // Grama
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+            ctx.fillStyle = '#4caf50';
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 15);
+            // Padrão
+            ctx.fillStyle = '#66bb6a';
+            for (let i = groundX % 24 - 24; i < canvas.width; i += 24) {
+                ctx.fillRect(i, canvas.height - 60, 12, 15);
+            }
+        }
+
+        // ==================== LÓGICA DO JOGO ====================
+        function resetGame() {
+            bird.y = 250;
+            bird.vel = 0;
+            bird.rot = 0;
+            pipes = [];
+            score = 0;
+            pipeTimer = 0;
+            document.getElementById('scoreDisplay').textContent = '0';
+        }
+
+        function startGame() {
+            totalGames++;
+            localStorage.setItem('totalGames', totalGames);
+            checkAchievements('games');
+            resetGame();
+            gameState = 'playing';
+            hideAllScreens();
+        }
+
+        function jump() {
+            if (gameState === 'playing') {
+                bird.vel = bird.jump;
+            }
+        }
+
+        function spawnPipe() {
+            const h = 80 + Math.random() * 220;
+            pipes.push({
+                x: canvas.width,
+                topH: h,
+                bottomY: h + pipeGap,
+                passed: false
+            });
+        }
+
+        function update(delta) {
+            if (gameState !== 'playing') return;
+
+            // Passaro física
+            bird.vel += bird.grav;
+            bird.y += bird.vel;
+            bird.rot = Math.min(Math.max(bird.vel * 0.05, -0.5), 0.5) * 2;
+
+            // Nuvens
+            clouds.forEach(c => {
+                c.x -= c.speed;
+                if (c.x + c.w < 0) c.x = canvas.width + 50;
+            });
+
+            // Chão
+            groundX -= 1;
+
+            // Canos
+            pipeTimer += delta;
+            if (pipeTimer > 1800) {
+                spawnPipe();
+                pipeTimer = 0;
+            }
+
+            pipes.forEach((p, i) => {
+                p.x -= pipeSpeed;
+
+                // Pontuação
+                if (!p.passed && p.x + pipeW < bird.x) {
+                    p.passed = true;
+                    score++;
+                    totalPipesPassed++;
+                    localStorage.setItem('totalPipes', totalPipesPassed);
+                    document.getElementById('scoreDisplay').textContent = score;
+                    checkAchievements('pipes');
+                }
+
+                if (p.x + pipeW < 0) pipes.splice(i, 1);
+            });
+
+            // Colisão com chão e teto
+            if (bird.y + bird.h >= canvas.height - 60 || bird.y <= 0) {
+                gameOver();
+                return;
+            }
+
+            // Colisão com canos
+            pipes.forEach(p => {
+                if (bird.x + bird.w - 4 > p.x && bird.x + 4 < p.x + pipeW) {
+                    if (bird.y + 4 < p.topH || bird.y + bird.h - 4 > p.bottomY) {
+                        gameOver();
+                    }
+                }
+            });
+
+            checkAchievements();
+        }
+
+        function gameOver() {
+            gameState = 'dead';
+            
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('flappyBest', bestScore);
+                document.getElementById('bestScoreDisplay').textContent = bestScore;
+            }
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalBestScore').textContent = bestScore;
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        // ==================== TELAS ====================
+        function hideAllScreens() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('achievementsScreen').classList.add('hidden');
+            document.getElementById('rankingScreen').classList.add('hidden');
+        }
+
+        function showStart() {
+            hideAllScreens();
+            document.getElementById('startScreen').classList.remove('hidden');
+            gameState = 'start';
+        }
+
+        function showAchievements() {
+            hideAllScreens();
+            const list = document.getElementById('achievementsList');
+            list.innerHTML = achievements.map(a => `
+                <div class="achievement ${a.unlocked ? 'unlocked' : ''}">
+                    <span class="achievement-icon">${a.unlocked ? a.icon : '🔒'}</span>
+                    <div>
+                        <strong>${a.name}</strong><br>
+                        <span class="small-text">${a.desc}</span>
+                    </div>
+                </div>
+            `).join('');
+            document.getElementById('achievementsScreen').classList.remove('hidden');
+        }
+
+        function showRanking() {
+            hideAllScreens();
+            const list = document.getElementById('rankingList');
+            const ranking = getFullRanking();
+            list.innerHTML = ranking.map((p, i) => `
+                <div class="ranking-item ${p.isYou ? 'your-score' : ''}">
+                    <span>${i+1}. ${p.name}</span>
+                    <span>${p.score} pts</span>
+                </div>
+            `).join('');
+            document.getElementById('rankingScreen').classList.remove('hidden');
+        }
+
+        function hideSubScreen() {
+            if (gameState === 'start') showStart();
+            else { hideAllScreens(); document.getElementById('startScreen').classList.remove('hidden'); }
+        }
+
+        // ==================== LOOP PRINCIPAL ====================
+        function loop(timestamp) {
+            const delta = timestamp - lastTime;
+            lastTime = timestamp;
+
+            // Fundo
+            const grad = ctx.createLinearGradient(0,0,0,canvas.height);
+            grad.addColorStop(0, '#4fc3f7');
+            grad.addColorStop(0.7, '#81d4fa');
+            grad.addColorStop(1, '#a5d6a7');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            drawClouds();
+            pipes.forEach(drawPipe);
+            drawGround();
+            drawBird();
+            update(delta);
+
+            requestAnimationFrame(loop);
+        }
+
+        // Controles
+        document.addEventListener('keydown', e => {
+            if (e.code === 'Space') { e.preventDefault(); jump(); }
+        });
+        canvas.addEventListener('mousedown', jump);
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); jump(); });
+
+        // Inicia o jogo
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
